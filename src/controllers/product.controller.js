@@ -143,3 +143,60 @@ export const deleteProduct = async (req, res) => {
     });
   }
 };
+
+// add review to product
+
+export const addProductReview = async (req, res) => {
+  try {
+    const { rating, comment } = req.body;
+
+    const product = await Product.findById(req.params.id);
+
+    // ❌ Product not found
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    // ❌ Check if user already reviewed
+    const alreadyReviewed = product.reviews.find(
+      (r) => r.user.toString() === req.user._id.toString()
+    );
+
+    if (alreadyReviewed) {
+      return res.status(400).json({ message: "Product already reviewed" });
+    }
+
+    // ❌ Validate rating
+    if (!rating || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: "Rating must be between 1 to 5" });
+    }
+
+    // ✅ Create review object
+    const review = {
+      user: req.user._id,
+      name: req.user.name,
+      rating: Number(rating),
+      comment,
+    };
+
+    // ✅ Add review
+    product.reviews.push(review);
+
+    // ✅ Update review count
+    product.numReviews = product.reviews.length;
+
+    // ✅ Calculate average rating
+    product.rating =
+      product.reviews.reduce((acc, item) => item.rating + acc, 0) /
+      product.reviews.length;
+
+    await product.save();
+
+    res.status(201).json({
+      message: "Review added successfully",
+    });
+
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
